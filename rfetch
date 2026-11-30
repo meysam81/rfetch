@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+# rfetch URL: page HTML on stdout, "rfetch: nodriver|camoufox|blocked" on stderr.
+# Exit 0 = page, 2 = both browsers walled, 64 = bad URL. One throwaway, locked-down container per call.
+# The image pulls itself on first use. Local build: docker build -t ghcr.io/meysam81/rfetch:1 "$(dirname "$(readlink -f "$0")")"
+set -euo pipefail
+# Chrome takes its timezone from TZ; one that disagrees with your IP's location is a bot signal.
+tz=${TZ:-$(readlink -f /etc/localtime | sed -n 's|.*/zoneinfo/||p')}
+exec docker run --rm --init \
+  --read-only --tmpfs /tmp:size=1g --tmpfs /home/rfetch:uid=10001,gid=10001,size=256m --shm-size=2g \
+  --cap-drop ALL --security-opt no-new-privileges --pids-limit 512 --memory 6g --cpus 3 \
+  --network "${RFETCH_NETWORK:-bridge}" -e "TZ=${tz:-UTC}" "${RFETCH_IMAGE:-ghcr.io/meysam81/rfetch:1}" "$@"
